@@ -28,6 +28,8 @@ make -f .copr/Makefile srpm outdir="$PWD/srpms"
 
 The Makefile verifies the tagged upstream archive and the pnpm bootstrap against `.copr/sources.sha256`. It fetches the locked npm dependencies in the SRPM stage with lifecycle scripts disabled. The generated SRPM carries a trimmed source tree and a compressed dependency snapshot so the same input can build in all three chroots without network access.
 
+Copr can schedule the SRPM stage on a different architecture from the binary chroots. The Makefile runs pnpm through Node.js on the source builder and targets Linux x86_64 for native npm dependencies and the RPM spec.
+
 The RPM uses Fedora's esbuild on all targets and Fedora's Vite toolchain on Rawhide. It ships the compiled app, the eight built-in extensions, and the production npm dependencies. The executable starts the app with the system Electron and uses the installed Podman.
 
 The Fedora Rawhide Podman Desktop SRPM served as the reference for the RPM layout, launcher, and Electron compatibility fix.

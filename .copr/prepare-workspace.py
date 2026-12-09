@@ -52,6 +52,9 @@ def main():
     importers = lock["importers"]
     root = importers["."]
     workspace["packages"] = WORKSPACES
+    # Copr can create the SRPM on any builder architecture. The bundled
+    # optional native tools will run in the x86_64 binary build chroots.
+    workspace["supportedArchitectures"] = {"os": ["linux"], "cpu": ["x64"], "libc": ["glibc"]}
     workspace["ignoredOptionalDependencies"] = UNUSED_OPTIONAL_DEPS
     lock["ignoredOptionalDependencies"] = UNUSED_OPTIONAL_DEPS
     paths = {"."}

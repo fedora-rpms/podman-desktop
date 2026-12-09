@@ -5,7 +5,8 @@ SHELL := /bin/bash
 packaging_dir := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
 spec ?= $(packaging_dir)/podman-desktop.spec
 outdir ?= $(CURDIR)
-pnpm_version := 12.8.1
+# pnpm 10's JS launcher runs on Copr's source builders regardless of CPU.
+pnpm_version := 10.33.0
 
 .PHONY: srpm
 srpm:
@@ -14,10 +15,6 @@ srpm:
 	    specfile="$$specfile/podman-desktop.spec"
 	fi
 	specfile=$$(realpath -e -- "$$specfile")
-	if [[ $$(uname -m) != x86_64 ]]; then
-	    printf '%s\n' 'The Copr source build requires x86_64.' >&2
-	    exit 1
-	fi
 
 	for tool in rpmbuild rpmspec curl python3 tar gzip zstd; do
 	    if ! command -v "$$tool" >/dev/null; then
@@ -44,7 +41,7 @@ srpm:
 	fi
 	export PATH="$$work/bin:$$PATH"
 	sources="$$work/SOURCES"
-	version=$$(rpmspec -q --srpm --qf '%{VERSION}' "$$specfile")
+	version=$$(rpmspec --target x86_64 -q --srpm --qf '%{VERSION}' "$$specfile")
 	nvr="podman-desktop-$$version"
 	fetch() {
 	    curl --fail --location --silent --show-error --retry 4 \
@@ -55,10 +52,11 @@ srpm:
 	fetch "https://codeload.github.com/podman-desktop/podman-desktop/tar.gz/refs/tags/v$$version" \
 	    "$$nvr-upstream.tar.gz"
 	if ! command -v pnpm >/dev/null || [[ $$(cd "$$work" && pnpm --version) != "$(pnpm_version)" ]]; then
-	    fetch "https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-$(pnpm_version).tgz" \
-	        "pnpm-$(pnpm_version)-linux-x64.tgz"
-	    tar -xf "$$work/downloads/pnpm-$(pnpm_version)-linux-x64.tgz" -C "$$work/bin" \
-	        --strip-components=1 package/pnpm
+	    fetch "https://registry.npmjs.org/pnpm/-/pnpm-$(pnpm_version).tgz" \
+	        "pnpm-$(pnpm_version).tgz"
+	    mkdir -- "$$work/pnpm"
+	    tar -xf "$$work/downloads/pnpm-$(pnpm_version).tgz" -C "$$work/pnpm" --strip-components=1
+	    ln -s -- ../pnpm/bin/pnpm.cjs "$$work/bin/pnpm"
 	fi
 
 	tar --exclude="$$nvr/website" --exclude="$$nvr/website-argos" \
@@ -76,8 +74,8 @@ srpm:
 	(cd "$$work/$$nvr" && pnpm install --frozen-lockfile --ignore-scripts \
 	    --store-dir="$$work/store" --reporter=append-only)
 	# Reuse the lockfile and packages already checked by the online install.
-	(cd "$$work/runtime" && pnpm install --offline --frozen-lockfile --trust-lockfile \
-	    --prod --no-optional --ignore-scripts --store-dir="$$work/store" --reporter=append-only)
+	(cd "$$work/runtime" && pnpm install --offline --frozen-lockfile \
+	    --prod --ignore-scripts --store-dir="$$work/store" --reporter=append-only)
 
 	cd "$$work/$$nvr"
 	mkdir .rpm-runtime
@@ -98,6 +96,6 @@ srpm:
 
 	install -m 0644 -- "$(packaging_dir)/podman-desktop.desktop" \
 	    "$(packaging_dir)/.copr/stage-app.sh" "$(packaging_dir)/.copr/bundle-licenses.mjs" "$$sources/"
-	rpmbuild -bs --nodeps --define "_topdir $$work" --define "_sourcedir $$sources" \
+	rpmbuild --target x86_64 -bs --nodeps --define "_topdir $$work" --define "_sourcedir $$sources" \
 	    --define "_srcrpmdir $$work/SRPMS" --define '_source_payload w1.zstdio' "$$specfile"
 	mv -- "$$work"/SRPMS/*.src.rpm "$$output/"
