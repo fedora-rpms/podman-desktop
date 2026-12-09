@@ -1,0 +1,3 @@
+*.src.rpm
+/srpms/
+/.podman-desktop-srpm.*/
