@@ -62,6 +62,13 @@ srpm:
 	tar --exclude="$$nvr/website" --exclude="$$nvr/website-argos" \
 	    --exclude="$$nvr/storybook" --exclude="$$nvr/tests" --exclude="$$nvr/.github" \
 	    -xf "$$work/downloads/$$nvr-upstream.tar.gz" -C "$$work"
+	# Use the app's pinned runtime even when Copr prepares the SRPM on another CPU.
+	electron_version=$$(node -p 'require(process.argv[1]).devDependencies.electron' "$$work/$$nvr/package.json")
+	[[ "$$electron_version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$$ ]]
+	electron_zip="electron-v$$electron_version-linux-x64.zip"
+	fetch "https://github.com/electron/electron/releases/download/v$$electron_version/$$electron_zip" "$$electron_zip"
+	mv -- "$$work/downloads/$$electron_zip" "$$sources/"
+
 	python3 "$(packaging_dir)/.copr/prepare-workspace.py" "$$work/$$nvr" "$$work/runtime"
 	repack() {
 	    LC_ALL=C tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \

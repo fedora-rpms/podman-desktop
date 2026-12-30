@@ -63,9 +63,8 @@ def main():
                      for path in args.source.glob(pattern + "/package.json"))
     lock["importers"] = {key: value for key, value in importers.items() if key in paths}
 
-    # The RPM uses the system Node.js to run upstream scripts and system
-    # Electron to launch the built application. Fetching npm dependencies
-    # never runs install hooks that download Electron or a test browser.
+    # Use system Node.js for build scripts. The Makefile fetches Electron
+    # separately, so npm install hooks must not download another runtime.
     del manifest["packageManager"]
     for hook in ("postinstall", "prepare"):
         manifest["scripts"].pop(hook, None)

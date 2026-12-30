@@ -11,12 +11,12 @@ Podman Desktop 1.31.0 for the `fedora-44-x86_64`, `fedora-45-x86_64`, and `fedor
 | Spec file | `podman-desktop.spec` |
 | SRPM build method | `make srpm` (`make_srpm`) |
 
-Fedora 44 and 45 need the [gordonmessmer/nodejs-electron](https://copr.fedorainfracloud.org/coprs/gordonmessmer/nodejs-electron/) Copr for `nodejs-electron >= 44.12.0` at install time. Rawhide provides Electron in the Fedora repositories. Podman and Node.js 24 come from Fedora.
+## Installation
 
-On Fedora 44 or 45, enable the Electron repository alongside your Podman Desktop repository before installing the package.
+The same commands work on all three targets. Podman and the desktop libraries come from Fedora. The RPM includes its own Electron 45.3.2 and does not require an additional Electron repository.
 
 ```sh
-sudo dnf copr enable gordonmessmer/nodejs-electron
+sudo dnf copr enable vertigo-red/packages
 sudo dnf install podman-desktop
 ```
 
@@ -26,10 +26,14 @@ sudo dnf install podman-desktop
 make -f .copr/Makefile srpm outdir="$PWD/srpms"
 ```
 
-The Makefile verifies the tagged upstream archive and the pnpm bootstrap against `.copr/sources.sha256`. It fetches the locked npm dependencies in the SRPM stage with lifecycle scripts disabled. The generated SRPM carries a trimmed source tree and a compressed dependency snapshot so the same input can build in all three chroots without network access.
+The Makefile verifies the tagged source archive, pnpm bootstrap and upstream Electron Linux x64 ZIP against `.copr/sources.sha256`. It fetches the locked npm dependencies in the SRPM stage with lifecycle scripts disabled. The SRPM contains the trimmed source tree, a compressed npm dependency snapshot and the verified Electron ZIP. All three chroots can build the binary RPM without network access.
 
 Copr can schedule the SRPM stage on a different architecture from the binary chroots. The Makefile runs pnpm through Node.js on the source builder and targets Linux x86_64 for native npm dependencies and the RPM spec.
 
-The RPM uses Fedora's esbuild on all targets and Fedora's Vite toolchain on Rawhide. It ships the compiled app, the eight built-in extensions, and the production npm dependencies. The executable starts the app with the system Electron and uses the installed Podman.
+The RPM uses Fedora's esbuild on all targets and Fedora's Vite toolchain on Rawhide. It ships the compiled app, the eight built-in extensions, and the production npm dependencies. The launcher runs `/usr/lib64/podman-desktop/electron`, which loads `resources/app` next to it. Chromium uses the user namespace sandbox. The RPM installs no setuid helper or global Electron executable.
 
-The Fedora Rawhide Podman Desktop SRPM served as the reference for the RPM layout, launcher, and Electron compatibility fix.
+## Updating Electron
+
+This Copr build uses a prebuilt runtime. Electron security fixes require a new Podman Desktop RPM. Keep `electron_version` in the spec in sync with `devDependencies.electron` in the upstream tag. For a version change, verify the Linux x64 ZIP against Electron's release `SHASUMS256.txt` and update `.copr/sources.sha256`. The Makefile reads the version from the verified source archive and fails if the ZIP checksum is missing or incorrect.
+
+The Fedora Rawhide Podman Desktop SRPM served as the reference for the RPM layout and Electron compatibility fix.
